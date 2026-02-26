@@ -8,7 +8,20 @@
 
 Single binary, zero external dependencies.
 
-Download the pre-built binary from [Releases](https://github.com/missuo/speedtest-rust/releases/latest).
+### macOS (Homebrew)
+
+```bash
+brew tap owo-network/brew
+brew install owo-network/brew/speedtest-rust
+```
+
+### Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/missuo/speedtest-rust/main/install.sh | bash
+```
+
+Or download the pre-built binary from [Releases](https://github.com/missuo/speedtest-rust/releases/latest).
 
 ### Build from Source
 
@@ -125,6 +138,10 @@ bash scripts/build.sh
 
 - **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Triggered on push/PR, runs format check, clippy, and tests on macOS + Linux.
 - **Release** ([.github/workflows/release.yml](.github/workflows/release.yml)): Triggered on `v*` tags, runs tests then builds 5-platform binaries + sha256 checksums, uploads to GitHub Release.
+
+## References
+
+- [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) - Speedtest CLI using Cloudflare Workers
 
 ## License
 
