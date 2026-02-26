@@ -1,0 +1,35 @@
+mod config;
+mod endpoint;
+mod latency;
+mod render;
+mod runner;
+mod transfer;
+
+use std::sync::Arc;
+
+#[tokio::main]
+async fn main() {
+    let cfg = match config::load() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("  [✗] {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    let is_tty = render::is_tty();
+    let renderer = Arc::new(render::Renderer::new(is_tty));
+
+    // Cancellation channel
+    let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+
+    // Handle Ctrl+C
+    let cancel_tx_clone = cancel_tx.clone();
+    ctrlc::set_handler(move || {
+        let _ = cancel_tx_clone.send(true);
+    })
+    .expect("Error setting Ctrl-C handler");
+
+    let exit_code = runner::run(&cfg, &renderer, is_tty, &cancel_rx).await;
+    std::process::exit(exit_code);
+}
