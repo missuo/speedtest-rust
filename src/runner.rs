@@ -37,16 +37,15 @@ pub async fn run(
         .timeout(Duration::from_secs(cfg.timeout + 5))
         .use_rustls_tls();
 
-    if !ep.ip.is_empty() && !cdn_host.is_empty() {
-        if let Ok(ip) = ep.ip.parse::<std::net::IpAddr>() {
-            let socket_addr = std::net::SocketAddr::new(ip, 443);
-            client_builder = client_builder.resolve(&cdn_host, socket_addr);
-        }
+    if !ep.ip.is_empty()
+        && !cdn_host.is_empty()
+        && let Ok(ip) = ep.ip.parse::<std::net::IpAddr>()
+    {
+        let socket_addr = std::net::SocketAddr::new(ip, 443);
+        client_builder = client_builder.resolve(&cdn_host, socket_addr);
     }
 
-    let client = client_builder
-        .build()
-        .unwrap_or_else(|_| Client::new());
+    let client = client_builder.build().unwrap_or_else(|_| Client::new());
 
     if *cancel.borrow() {
         renderer.warn("Interrupted.");
@@ -66,8 +65,7 @@ pub async fn run(
     renderer.header("Idle Latency");
     renderer.info(&format!("Samples: {}", cfg.latency_count));
 
-    let idle_stats =
-        latency::measure_idle(&client, &cfg.latency_url, cfg.latency_count).await;
+    let idle_stats = latency::measure_idle(&client, &cfg.latency_url, cfg.latency_count).await;
     renderer.result(&format!(
         "{:.2} ms median  (min {:.2} / avg {:.2} / max {:.2})  jitter {:.2} ms",
         idle_stats.median, idle_stats.min, idle_stats.avg, idle_stats.max, idle_stats.jitter
@@ -128,11 +126,17 @@ pub async fn run(
         renderer.info(&format!("Threads: {}", round.threads));
         renderer.info(&format!("Limit: {} / {}s per thread", cfg.max, cfg.timeout));
 
-        let loaded_probe =
-            latency::LoadedProbe::start(client.clone(), cfg.latency_url.clone());
-        let res =
-            transfer::run(&client, cfg, round.dir, round.threads, round.url, renderer, cancel)
-                .await;
+        let loaded_probe = latency::LoadedProbe::start(client.clone(), cfg.latency_url.clone());
+        let res = transfer::run(
+            &client,
+            cfg,
+            round.dir,
+            round.threads,
+            round.url,
+            renderer,
+            cancel,
+        )
+        .await;
         let loaded_stats = loaded_probe.stop().await;
         total_data += res.total_bytes;
 
@@ -154,9 +158,7 @@ pub async fn run(
         }
 
         if res.had_fault {
-            renderer.warn(
-                "Network issue detected during this round; result may be affected.",
-            );
+            renderer.warn("Network issue detected during this round; result may be affected.");
         }
 
         renderer.info(&format!(
@@ -183,11 +185,12 @@ pub async fn run(
     renderer.line();
 
     // Server info
-    let server_ip_display = if ep.ip.is_empty() { "?".to_string() } else { ep.ip.clone() };
-    renderer.kv(
-        "Server",
-        &format!("{}  →  {}", cdn_host, server_ip_display),
-    );
+    let server_ip_display = if ep.ip.is_empty() {
+        "?".to_string()
+    } else {
+        ep.ip.clone()
+    };
+    renderer.kv("Server", &format!("{}  →  {}", cdn_host, server_ip_display));
     if !ep.desc.is_empty() {
         renderer.kv("  Endpoint", &ep.desc);
     }
@@ -210,19 +213,12 @@ pub async fn run(
         );
     }
 
-    renderer.kv(
-        "Data Used",
-        &config::human_bytes(total_data),
-    );
+    renderer.kv("Data Used", &config::human_bytes(total_data));
     renderer.line();
     renderer.info("All tests complete.");
     renderer.line();
 
-    if degraded {
-        2
-    } else {
-        0
-    }
+    if degraded { 2 } else { 0 }
 }
 
 async fn gather_info(host: &str, ep: &Endpoint, renderer: &Renderer) -> bool {

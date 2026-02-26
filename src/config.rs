@@ -12,7 +12,10 @@ pub const DEFAULT_LATENCY_COUNT: usize = 20;
 pub const USER_AGENT: &str = "networkQuality/194.80.3 CFNetwork/3860.400.51 Darwin/25.3.0";
 
 #[derive(Parser, Debug, Clone)]
-#[command(name = "speedtest", about = "Speedtest CLI alternative based on Apple CDN")]
+#[command(
+    name = "speedtest",
+    about = "Speedtest CLI alternative based on Apple CDN"
+)]
 pub struct CliArgs {
     /// Download test URL
     #[arg(long = "dl-url")]
@@ -98,9 +101,7 @@ pub fn load() -> Result<Config, String> {
     let latency_url = args
         .latency_url
         .unwrap_or_else(|| env_or("LATENCY_URL", DEFAULT_LATENCY_URL));
-    let max = args
-        .max
-        .unwrap_or_else(|| env_or("MAX", DEFAULT_MAX));
+    let max = args.max.unwrap_or_else(|| env_or("MAX", DEFAULT_MAX));
     let timeout = args
         .timeout
         .unwrap_or_else(|| env_int("TIMEOUT", DEFAULT_TIMEOUT));
@@ -111,8 +112,7 @@ pub fn load() -> Result<Config, String> {
         .latency_count
         .unwrap_or_else(|| env_usize("LATENCY_COUNT", DEFAULT_LATENCY_COUNT));
 
-    let max_bytes = parse_size(&max)
-        .map_err(|e| format!("invalid MAX {:?}: {}", max, e))?;
+    let max_bytes = parse_size(&max).map_err(|e| format!("invalid MAX {:?}: {}", max, e))?;
 
     if max_bytes <= 0 {
         return Err("MAX must be > 0".to_string());
@@ -127,7 +127,11 @@ pub fn load() -> Result<Config, String> {
         return Err("LATENCY_COUNT must be 1-100".to_string());
     }
 
-    for (name, val) in [("DL_URL", &dl_url), ("UL_URL", &ul_url), ("LATENCY_URL", &latency_url)] {
+    for (name, val) in [
+        ("DL_URL", &dl_url),
+        ("UL_URL", &ul_url),
+        ("LATENCY_URL", &latency_url),
+    ] {
         if !val.starts_with("http://") && !val.starts_with("https://") {
             return Err(format!("{} must start with http(s)://", name));
         }

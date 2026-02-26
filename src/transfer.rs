@@ -1,8 +1,8 @@
 use crate::config::{self, Config, USER_AGENT};
 use crate::render::Renderer;
 use reqwest::Client;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq)]

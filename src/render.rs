@@ -85,15 +85,7 @@ impl Renderer {
     pub fn kv(&self, key: &str, val: &str) {
         self.clear_progress();
         if self.tty {
-            eprintln!(
-                "  {}{}{}:{}{} {}",
-                C_DIM,
-                C_BOLD,
-                format!("{:<17}", key),
-                C_RESET,
-                "",
-                val
-            );
+            eprintln!("  {}{}{:<17}:{} {}", C_DIM, C_BOLD, key, C_RESET, val);
         } else {
             eprintln!("  {:<18} {}", format!("{}:", key), val);
         }
@@ -102,12 +94,7 @@ impl Renderer {
     pub fn line(&self) {
         self.clear_progress();
         if self.tty {
-            eprintln!(
-                "{}{}{}",
-                C_DIM,
-                "─".repeat(60),
-                C_RESET
-            );
+            eprintln!("{}{}{}", C_DIM, "─".repeat(60), C_RESET);
         } else {
             eprintln!("  {}", "-".repeat(56));
         }
@@ -115,10 +102,7 @@ impl Renderer {
 
     pub fn progress(&self, label: &str, value: &str) {
         if self.tty {
-            let line = format!(
-                "  {}[{}] {}{}",
-                C_DIM, label, value, C_RESET
-            );
+            let line = format!("  {}[{}] {}{}", C_DIM, label, value, C_RESET);
             eprint!("\r{}", line);
             let _ = io::stderr().flush();
             *self.last_prog.lock().unwrap() = line;

@@ -83,10 +83,7 @@ pub async fn choose(
                     ip: fb.clone(),
                     desc: "system DNS fallback".to_string(),
                 };
-                renderer.info(&format!(
-                    "Selected endpoint: {} ({})",
-                    ep.ip, ep.desc
-                ));
+                renderer.info(&format!("Selected endpoint: {} ({})", ep.ip, ep.desc));
                 return ep;
             }
             renderer.warn("Could not resolve endpoint IP, continue with default DNS.");
@@ -137,10 +134,7 @@ pub fn host_from_url(raw_url: &str) -> String {
 }
 
 async fn query_cf_doh(host: &str) -> DohResult {
-    let url = format!(
-        "https://cloudflare-dns.com/dns-query?name={}&type=A",
-        host
-    );
+    let url = format!("https://cloudflare-dns.com/dns-query?name={}&type=A", host);
     let client = Client::builder()
         .timeout(DOH_TIMEOUT)
         .build()
@@ -206,21 +200,21 @@ async fn query_ali_doh(host: &str) -> DohResult {
 
 fn extract_ips_from_body(body: &[u8]) -> Vec<String> {
     // Try JSON structured parsing first
-    if let Ok(dr) = serde_json::from_slice::<DohResponse>(body) {
-        if !dr.answer.is_empty() {
-            let mut seen = std::collections::HashSet::new();
-            let mut out = Vec::new();
-            for a in &dr.answer {
-                if let Some(data) = &a.data {
-                    let ip = data.trim();
-                    if ip.parse::<Ipv4Addr>().is_ok() && seen.insert(ip.to_string()) {
-                        out.push(ip.to_string());
-                    }
+    if let Ok(dr) = serde_json::from_slice::<DohResponse>(body)
+        && !dr.answer.is_empty()
+    {
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for a in &dr.answer {
+            if let Some(data) = &a.data {
+                let ip = data.trim();
+                if ip.parse::<Ipv4Addr>().is_ok() && seen.insert(ip.to_string()) {
+                    out.push(ip.to_string());
                 }
             }
-            if !out.is_empty() {
-                return out;
-            }
+        }
+        if !out.is_empty() {
+            return out;
         }
     }
 
@@ -292,11 +286,7 @@ async fn do_fetch_ip_desc(ip: &str) -> Result<String, String> {
         .timeout(Duration::from_secs(4))
         .build()
         .map_err(|e| e.to_string())?;
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
     let info: IpInfo = resp.json().await.map_err(|e| e.to_string())?;
     if info.status != "success" {
         return Err(format!("ip-api status: {}", info.status));
