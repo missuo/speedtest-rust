@@ -1,12 +1,11 @@
 # speedtest-rust
 
-> Speedtest.net CLI alternative  
-> Supports single-thread, multi-thread download/upload, and latency sampling  
-> Based on Apple CDN
+> Speedtest.net CLI alternative with single/multi-thread download/upload and latency sampling
+> Powered by Apple CDN with domestic China network coverage
+
+Single binary, zero external dependencies. Unlike traditional Speedtest tools, leverages Apple CDN's domestic China nodes for more stable and accurate measurements.
 
 ## Quick Start
-
-Single binary, zero external dependencies.
 
 ### macOS (Homebrew)
 
@@ -15,13 +14,15 @@ brew tap owo-network/brew
 brew install owo-network/brew/speedtest-rust
 ```
 
-### Linux
+### Linux (One-liner)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/missuo/speedtest-rust/main/install.sh | bash
 ```
 
-Or download the pre-built binary from [Releases](https://github.com/missuo/speedtest-rust/releases/latest).
+### Pre-built Binaries
+
+Download from [Releases](https://github.com/missuo/speedtest-rust/releases/latest).
 
 ### Build from Source
 
@@ -31,86 +32,92 @@ cargo run
 
 # Build release binary
 cargo build --release
-./target/release/speedtest
-
-# Show help
-./speedtest --help
+./target/release/speedtest --help
 ```
 
 ## Usage
 
-### Run a full speed test (default config)
+### Basic Speed Test
 
 ```bash
-./speedtest
+speedtest
 ```
 
-### Custom parameters
+### Custom Parameters
 
 ```bash
-# Via environment variables
-TIMEOUT=5 MAX=1G THREADS=8 LATENCY_COUNT=10 ./speedtest
+# Environment variables
+TIMEOUT=5 MAX=1G THREADS=8 LATENCY_COUNT=10 speedtest
 
-# Via command-line flags (override env vars)
-./speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
+# Command-line flags (override env vars)
+speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
 ```
 
-## Environment Variables
+## Features
 
-| Variable        | Default             | Description                                                    |
-| --------------- | ------------------- | -------------------------------------------------------------- |
-| `DL_URL`        | Apple CDN large URL | Download test URL                                              |
-| `UL_URL`        | Apple CDN slurp URL | Upload test URL                                                |
-| `LATENCY_URL`   | Apple CDN small URL | Latency test URL                                               |
-| `MAX`           | `2G`                | Per-thread transfer cap (supports K/M/G/T and KiB/MiB/GiB/TiB) |
-| `TIMEOUT`       | `10`                | Per-thread timeout in seconds                                  |
-| `THREADS`       | `4`                 | Concurrent thread count                                        |
-| `LATENCY_COUNT` | `20`                | Idle latency sample count                                      |
+| Feature | Description |
+|---------|-------------|
+| **Dual DoH Resolution** | Concurrent Cloudflare + AliDNS queries with deduplication and system DNS fallback |
+| **Smart Endpoint Selection** | Auto Geo/ASN lookup with interactive node selection |
+| **Multi-thread Testing** | Concurrent download/upload, default 4 threads |
+| **Latency Sampling** | Idle/loaded latency with jitter calculation |
+| **Adaptive Output** | TTY with colors and live refresh; pipe/CI plain text |
 
-## Command-Line Flags (override env vars)
+## Configuration
 
-| Flag              | Env Var         | Description                   |
-| ----------------- | --------------- | ----------------------------- |
-| `--dl-url`        | `DL_URL`        | Download test URL             |
-| `--ul-url`        | `UL_URL`        | Upload test URL               |
-| `--latency-url`   | `LATENCY_URL`   | Latency test URL              |
-| `--max`           | `MAX`           | Per-thread transfer cap       |
-| `--timeout`       | `TIMEOUT`       | Per-thread timeout in seconds |
-| `--threads`       | `THREADS`       | Concurrent thread count       |
-| `--latency-count` | `LATENCY_COUNT` | Latency sample count          |
+### Environment Variables
 
-## Output Modes
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DL_URL` | Apple CDN | Download test URL |
+| `UL_URL` | Apple CDN | Upload test URL |
+| `LATENCY_URL` | Apple CDN | Latency test URL |
+| `MAX` | `2G` | Per-thread transfer cap (K/M/G/T supported) |
+| `TIMEOUT` | `10` | Per-thread timeout in seconds |
+| `THREADS` | `4` | Concurrent thread count |
+| `LATENCY_COUNT` | `20` | Latency sample count |
 
-- **TTY** (direct terminal): Colored output with real-time progress refresh (`\r` overwrite)
-- **Non-TTY** (pipe / CI): Plain text output, no ANSI escapes, no progress lines
+### CLI Flags
+
+| Flag | Env Var | Description |
+|------|---------|-------------|
+| `--dl-url` | `DL_URL` | Download test URL |
+| `--ul-url` | `UL_URL` | Upload test URL |
+| `--latency-url` | `LATENCY_URL` | Latency test URL |
+| `--max` | `MAX` | Per-thread transfer cap |
+| `--timeout` | `TIMEOUT` | Timeout in seconds |
+| `--threads` | `THREADS` | Thread count |
+| `--latency-count` | `LATENCY_COUNT` | Latency samples |
 
 ## Exit Codes
 
-| Code | Meaning                                                       |
-| ---- | ------------------------------------------------------------- |
-| 0    | All tests passed                                              |
-| 1    | Configuration error (invalid arguments)                       |
-| 2    | Completed but some lookups degraded (e.g. ip-api unreachable) |
-| 130  | Interrupted by signal (Ctrl+C)                                |
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 1 | Configuration error (invalid arguments) |
+| 2 | Degraded completion (e.g., ip-api unreachable) |
+| 130 | Interrupted by signal (Ctrl+C) |
 
-## Endpoint Selection
+## How It Works
 
-1. Concurrently queries Cloudflare DoH and AliDNS DoH for `mensura.cdn-apple.com` A records (1s timeout each).
-2. Merges results: CF first, Ali second, deduplicated as candidate list.
-3. Falls back to system DNS **only** when both DoH providers time out.
-4. Queries ip-api for each IP's geo/ASN information.
-5. Interactive terminals allow manual endpoint selection; non-interactive defaults to #1.
-6. Pins the selected endpoint via reqwest `resolve` (equivalent to `curl --resolve`).
+### Endpoint Discovery
 
-## Project Structure
+1. Concurrently queries Cloudflare DoH and AliDNS DoH for `mensura.cdn-apple.com` A records (1s timeout each)
+2. Merges results: CF first, Ali second, deduplicated
+3. Falls back to system DNS only when both DoH providers time out
+4. Queries ip-api for Geo/ASN info of each IP
+5. Interactive terminals allow manual selection; non-interactive defaults to #1
+6. Pins selected endpoint via reqwest `resolve` (equivalent to `curl --resolve`)
+
+### Project Structure
 
 ```
 src/
   main.rs        Entry point, signal handling
   config.rs      Config loading, validation, size parsing
-  endpoint.rs    Dual DoH (CF+Ali) resolution + ip-api geo info + endpoint selection
+  endpoint.rs    Dual DoH resolution + ip-api Geo/ASN + selection
   latency.rs     Idle/loaded latency sampling & statistics
-  transfer.rs    Download/upload transfer (single/multi-thread, dual limits)
+  transfer.rs    Download/upload (single/multi-thread, dual limits)
   runner.rs      Test pipeline orchestration
   render.rs      TTY/Plain renderer
 ```
@@ -127,22 +134,19 @@ cargo clippy --all-targets -- -D warnings
 # Test
 cargo test --all
 
-# Release build
-cargo build --release
-
 # Cross-platform build (outputs to dist/)
 bash scripts/build.sh
 ```
 
-## CI / CD
+## CI/CD
 
-- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Triggered on push/PR, runs format check, clippy, and tests on macOS + Linux.
-- **Release** ([.github/workflows/release.yml](.github/workflows/release.yml)): Triggered on `v*` tags, runs tests then builds 5-platform binaries + sha256 checksums, uploads to GitHub Release.
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Triggered on push/PR, runs format check, clippy, tests on macOS + Linux
+- **Release** ([.github/workflows/release.yml](.github/workflows/release.yml)): Triggered on `v*` tags, builds 5-platform binaries + SHA256 checksums, uploads to GitHub Release
 
 ## References
 
-- [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) - Speedtest CLI using Cloudflare Workers
+- [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) - Go implementation using Cloudflare Workers
 
 ## License
 
-This project is licensed under **GNU General Public License v3.0 (GPL-3.0-or-later)**.
+[GPL-3.0-or-later](LICENSE)
