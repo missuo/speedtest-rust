@@ -75,9 +75,18 @@ pub async fn choose(
     renderer.info(&format!("Host: {}", host));
 
     let cf_a_url = format!("https://cloudflare-dns.com/dns-query?name={}&type=A", host);
-    let cf_aaaa_url = format!("https://cloudflare-dns.com/dns-query?name={}&type=AAAA", host);
-    let ali_a_url = format!("https://dns.alidns.com/resolve?name={}&type=A&short=1", host);
-    let ali_aaaa_url = format!("https://dns.alidns.com/resolve?name={}&type=AAAA&short=1", host);
+    let cf_aaaa_url = format!(
+        "https://cloudflare-dns.com/dns-query?name={}&type=AAAA",
+        host
+    );
+    let ali_a_url = format!(
+        "https://dns.alidns.com/resolve?name={}&type=A&short=1",
+        host
+    );
+    let ali_aaaa_url = format!(
+        "https://dns.alidns.com/resolve?name={}&type=AAAA&short=1",
+        host
+    );
 
     let (cf_a, cf_aaaa, ali_a, ali_aaaa) = tokio::join!(
         query_cf_doh(host, &cf_a_url),
@@ -255,10 +264,20 @@ fn extract_ips_from_body(body: &[u8]) -> Vec<String> {
     out
 }
 
-fn merge_ips4(cf_a: &[String], cf_aaaa: &[String], ali_a: &[String], ali_aaaa: &[String]) -> Vec<String> {
+fn merge_ips4(
+    cf_a: &[String],
+    cf_aaaa: &[String],
+    ali_a: &[String],
+    ali_aaaa: &[String],
+) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for ip in cf_a.iter().chain(cf_aaaa.iter()).chain(ali_a.iter()).chain(ali_aaaa.iter()) {
+    for ip in cf_a
+        .iter()
+        .chain(cf_aaaa.iter())
+        .chain(ali_a.iter())
+        .chain(ali_aaaa.iter())
+    {
         if ip.parse::<IpAddr>().is_ok() && seen.insert(ip.clone()) {
             out.push(ip.clone());
         }
