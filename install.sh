@@ -11,11 +11,11 @@ OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
 
 case "$ARCH" in
-    x86_64)
-        ARCH="x86_64"
+    x86_64|amd64)
+        ARCH="amd64"
         ;;
     aarch64|arm64)
-        ARCH="aarch64"
+        ARCH="arm64"
         ;;
     *)
         echo "Unsupported architecture: $ARCH"
@@ -25,10 +25,8 @@ esac
 
 case "$OS" in
     linux)
-        OS="linux"
         ;;
     darwin)
-        OS="macos"
         ;;
     *)
         echo "Unsupported operating system: $OS"
@@ -36,7 +34,7 @@ case "$OS" in
         ;;
 esac
 
-TARGET="${ARCH}-${OS}"
+TARGET="${OS}-${ARCH}"
 
 echo "Detected platform: $TARGET"
 
@@ -51,28 +49,24 @@ fi
 echo "Latest version: $LATEST_TAG"
 
 # Download URL
-DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${LATEST_TAG}/speedtest-${TARGET}.tar.gz"
+DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${LATEST_TAG}/speedtest-${TARGET}"
+
+echo "Downloading from: $DOWNLOAD_URL"
 
 # Create temp directory
 TEMP_DIR=$(mktemp -d)
 trap "rm -rf $TEMP_DIR" EXIT
 
-echo "Downloading from: $DOWNLOAD_URL"
-curl -L -o "${TEMP_DIR}/speedtest.tar.gz" "$DOWNLOAD_URL"
-
-# Extract
-echo "Extracting..."
-tar -xzf "${TEMP_DIR}/speedtest.tar.gz" -C "$TEMP_DIR"
+curl -L -o "${TEMP_DIR}/speedtest" "$DOWNLOAD_URL"
+chmod +x "${TEMP_DIR}/speedtest"
 
 # Install
 echo "Installing to ${INSTALL_DIR}/${BINARY_NAME}..."
 if [ -w "$INSTALL_DIR" ]; then
     mv "${TEMP_DIR}/speedtest" "${INSTALL_DIR}/${BINARY_NAME}"
-    chmod +x "${INSTALL_DIR}/${BINARY_NAME}"
 else
     echo "Need sudo permission to install to $INSTALL_DIR"
     sudo mv "${TEMP_DIR}/speedtest" "${INSTALL_DIR}/${BINARY_NAME}"
-    sudo chmod +x "${INSTALL_DIR}/${BINARY_NAME}"
 fi
 
 echo "Installation complete!"
