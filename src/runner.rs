@@ -33,6 +33,11 @@ pub async fn run(
     let cdn_host = endpoint::host_from_url(&cfg.dl_url);
     let ep = endpoint::choose(&cdn_host, renderer, is_tty, cancel).await;
 
+    if *cancel.borrow() {
+        renderer.warn("Interrupted.");
+        return 130;
+    }
+
     let mut client_builder = Client::builder()
         .timeout(Duration::from_secs(cfg.timeout + 5))
         .use_rustls_tls();

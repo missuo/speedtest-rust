@@ -14,7 +14,9 @@ pub const USER_AGENT: &str = "networkQuality/194.80.3 CFNetwork/3860.400.51 Darw
 #[derive(Parser, Debug, Clone)]
 #[command(
     name = "speedtest",
-    about = "Speedtest CLI alternative based on Apple CDN"
+    about = "Speedtest CLI alternative based on Apple CDN",
+    version,
+    disable_version_flag = true
 )]
 pub struct CliArgs {
     /// Per-thread transfer cap, e.g. 2G/500M/1GiB
@@ -38,8 +40,8 @@ pub struct CliArgs {
     pub latency_count: Option<usize>,
 
     /// Show version
-    #[arg(short = 'v', long = "version")]
-    pub version: bool,
+    #[arg(short = 'v', long = "version", action = clap::ArgAction::Version)]
+    pub version: (),
 }
 
 #[derive(Debug, Clone)]
