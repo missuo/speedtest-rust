@@ -1,6 +1,6 @@
 [package]
 name = "speedtest"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 description = "Speedtest CLI alternative with multi-thread download/upload and latency sampling, powered by Apple CDN"
 license = "GPL-3.0-or-later"
