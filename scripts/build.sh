@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ── Configuration ──────────────────────────────────────────────────────
-BINARY="speedtest"
+BINARY="speedtest-rust"
 DIST="dist"
 
 VERSION="${VERSION:-$(git describe --tags --always 2>/dev/null || echo "dev")}"

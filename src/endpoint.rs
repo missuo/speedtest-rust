@@ -3,12 +3,15 @@ use regex::Regex;
 use reqwest::Client;
 use serde::Deserialize;
 use std::io::{self, BufRead, Write};
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 use std::sync::LazyLock;
 use std::time::Duration;
 
 static IPV4_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap());
+
+static IPV6_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}").unwrap());
 
 const DOH_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -71,12 +74,24 @@ pub async fn choose(
     }
     renderer.info(&format!("Host: {}", host));
 
-    let (cf_result, ali_result) = tokio::join!(query_cf_doh(host), query_ali_doh(host));
+    let cf_a_url = format!("https://cloudflare-dns.com/dns-query?name={}&type=A", host);
+    let cf_aaaa_url = format!("https://cloudflare-dns.com/dns-query?name={}&type=AAAA", host);
+    let ali_a_url = format!("https://dns.alidns.com/resolve?name={}&type=A&short=1", host);
+    let ali_aaaa_url = format!("https://dns.alidns.com/resolve?name={}&type=AAAA&short=1", host);
 
-    let ips = merge_ips(&cf_result.ips, &ali_result.ips);
+    let (cf_a, cf_aaaa, ali_a, ali_aaaa) = tokio::join!(
+        query_cf_doh(host, &cf_a_url),
+        query_cf_doh(host, &cf_aaaa_url),
+        query_ali_doh(host, &ali_a_url),
+        query_ali_doh(host, &ali_aaaa_url),
+    );
+
+    let ips = merge_ips4(&cf_a.ips, &cf_aaaa.ips, &ali_a.ips, &ali_aaaa.ips);
 
     if ips.is_empty() {
-        if cf_result.timed_out && ali_result.timed_out {
+        let cf_timed_out = cf_a.timed_out && cf_aaaa.timed_out;
+        let ali_timed_out = ali_a.timed_out && ali_aaaa.timed_out;
+        if cf_timed_out && ali_timed_out {
             renderer.warn("Dual DoH (CF + Ali) both timed out. Fallback to system DNS.");
             if let Some(fb) = resolve_system(host).await {
                 let ep = Endpoint {
@@ -92,7 +107,7 @@ pub async fn choose(
                 desc: String::new(),
             };
         }
-        renderer.warn("Dual DoH returned no IPv4 endpoint, continue with default DNS.");
+        renderer.warn("Dual DoH returned no IP endpoint, continue with default DNS.");
         return Endpoint {
             ip: String::new(),
             desc: String::new(),
@@ -133,14 +148,13 @@ pub fn host_from_url(raw_url: &str) -> String {
         .unwrap_or_default()
 }
 
-async fn query_cf_doh(host: &str) -> DohResult {
-    let url = format!("https://cloudflare-dns.com/dns-query?name={}&type=A", host);
+async fn query_cf_doh(_host: &str, url: &str) -> DohResult {
     let client = Client::builder()
         .timeout(DOH_TIMEOUT)
         .build()
         .unwrap_or_default();
     let resp = client
-        .get(&url)
+        .get(url)
         .header("Accept", "application/dns-json")
         .send()
         .await;
@@ -166,16 +180,12 @@ async fn query_cf_doh(host: &str) -> DohResult {
     }
 }
 
-async fn query_ali_doh(host: &str) -> DohResult {
-    let url = format!(
-        "https://dns.alidns.com/resolve?name={}&type=A&short=1",
-        host
-    );
+async fn query_ali_doh(_host: &str, url: &str) -> DohResult {
     let client = Client::builder()
         .timeout(DOH_TIMEOUT)
         .build()
         .unwrap_or_default();
-    let resp = client.get(&url).send().await;
+    let resp = client.get(url).send().await;
     match resp {
         Ok(r) => {
             if let Ok(body) = r.bytes().await {
@@ -208,7 +218,7 @@ fn extract_ips_from_body(body: &[u8]) -> Vec<String> {
         for a in &dr.answer {
             if let Some(data) = &a.data {
                 let ip = data.trim();
-                if ip.parse::<Ipv4Addr>().is_ok() && seen.insert(ip.to_string()) {
+                if ip.parse::<IpAddr>().is_ok() && seen.insert(ip.to_string()) {
                     out.push(ip.to_string());
                 }
             }
@@ -218,24 +228,38 @@ fn extract_ips_from_body(body: &[u8]) -> Vec<String> {
         }
     }
 
-    // Regex fallback
+    // Regex fallback: collect both IPv4 and IPv6 matches sorted by position
     let text = String::from_utf8_lossy(body);
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
+    let mut matches: Vec<(usize, String)> = Vec::new();
     for m in IPV4_RE.find_iter(&text) {
         let ip = m.as_str();
-        if ip.parse::<Ipv4Addr>().is_ok() && seen.insert(ip.to_string()) {
-            out.push(ip.to_string());
+        if ip.parse::<IpAddr>().is_ok() {
+            matches.push((m.start(), ip.to_string()));
+        }
+    }
+    for m in IPV6_RE.find_iter(&text) {
+        let ip = m.as_str();
+        if ip.parse::<IpAddr>().is_ok() {
+            matches.push((m.start(), ip.to_string()));
+        }
+    }
+    matches.sort_by_key(|(pos, _)| *pos);
+
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for (_, ip) in matches {
+        if seen.insert(ip.clone()) {
+            out.push(ip);
         }
     }
     out
 }
 
-fn merge_ips(first: &[String], second: &[String]) -> Vec<String> {
+fn merge_ips4(cf_a: &[String], cf_aaaa: &[String], ali_a: &[String], ali_aaaa: &[String]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for ip in first.iter().chain(second.iter()) {
-        if ip.parse::<Ipv4Addr>().is_ok() && seen.insert(ip.clone()) {
+    for ip in cf_a.iter().chain(cf_aaaa.iter()).chain(ali_a.iter()).chain(ali_aaaa.iter()) {
+        if ip.parse::<IpAddr>().is_ok() && seen.insert(ip.clone()) {
             out.push(ip.clone());
         }
     }

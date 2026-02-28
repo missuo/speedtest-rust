@@ -6,7 +6,7 @@ description = "Speedtest CLI alternative with multi-thread download/upload and l
 license = "GPL-3.0-or-later"
 
 [[bin]]
-name = "speedtest"
+name = "speedtest-rust"
 path = "src/main.rs"
 
 [dependencies]

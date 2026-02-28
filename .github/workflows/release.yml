@@ -68,9 +68,9 @@ jobs:
         run: |
           mkdir -p dist
           if [[ "${{ matrix.artifact }}" == *.exe ]]; then
-            cp target/${{ matrix.target }}/release/speedtest.exe dist/${{ matrix.artifact }}
+            cp target/${{ matrix.target }}/release/speedtest-rust.exe dist/${{ matrix.artifact }}
           else
-            cp target/${{ matrix.target }}/release/speedtest dist/${{ matrix.artifact }}
+            cp target/${{ matrix.target }}/release/speedtest-rust dist/${{ matrix.artifact }}
           fi
 
       - name: Upload artifact

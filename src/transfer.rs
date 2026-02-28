@@ -192,8 +192,10 @@ async fn do_upload(
     shared: &Arc<AtomicI64>,
     cancelled: &Arc<std::sync::atomic::AtomicBool>,
 ) -> bool {
-    // Create a stream of zero bytes
+    // Create a stream of zero bytes, tracking local thread bytes for rollback
+    let local_sent = Arc::new(AtomicI64::new(0));
     let shared_clone = shared.clone();
+    let local_sent_clone = local_sent.clone();
     let cancelled_clone = cancelled.clone();
     let max = max_bytes as usize;
 
@@ -208,6 +210,7 @@ async fn do_upload(
             let n = std::cmp::min(chunk_size, max - sent);
             sent += n;
             shared_clone.fetch_add(n as i64, Ordering::Relaxed);
+            local_sent_clone.fetch_add(n as i64, Ordering::Relaxed);
             yield Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(&chunk[..n]));
         }
     });
@@ -228,8 +231,8 @@ async fn do_upload(
     match resp {
         Ok(r) => {
             if r.status().as_u16() >= 400 {
-                // Rollback shared counter
-                let sent = shared.load(Ordering::Relaxed);
+                // Rollback only this thread's contribution
+                let sent = local_sent.load(Ordering::Relaxed);
                 shared.fetch_sub(sent, Ordering::Relaxed);
                 return true;
             }

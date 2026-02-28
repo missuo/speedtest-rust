@@ -17,7 +17,11 @@ brew install owo-network/brew/speedtest-rust
 ### Linux (One-liner)
 
 ```bash
+# Install or update
 bash <(curl -Ls https://s.ee/str)
+
+# Uninstall
+bash <(curl -Ls https://s.ee/str) uninstall
 ```
 
 ### Pre-built Binaries
@@ -32,7 +36,7 @@ cargo run
 
 # Build release binary
 cargo build --release
-./target/release/speedtest --help
+./target/release/speedtest-rust --help
 ```
 
 ## Usage
@@ -40,20 +44,20 @@ cargo build --release
 ### Basic Speed Test
 
 ```bash
-speedtest
+speedtest-rust
 ```
 
 ### Custom Parameters
 
 ```bash
 # Environment variables
-TIMEOUT=5 MAX=1G THREADS=8 LATENCY_COUNT=10 speedtest
+TIMEOUT=5 MAX=1G THREADS=8 LATENCY_COUNT=10 speedtest-rust
 
 # Command-line flags (override env vars)
-speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
+speedtest-rust --timeout 5 --max 1G --threads 8 --latency-count 10
 
 # Single-thread mode
-speedtest --single
+speedtest-rust --single
 ```
 
 ## Features
@@ -100,8 +104,8 @@ speedtest --single
 
 ### Endpoint Discovery
 
-1. Concurrently queries Cloudflare DoH and AliDNS DoH for `mensura.cdn-apple.com` A records (1s timeout each)
-2. Merges results: CF first, Ali second, deduplicated
+1. Concurrently queries Cloudflare DoH and AliDNS DoH for `mensura.cdn-apple.com` A + AAAA records (4 parallel queries, 1s timeout each)
+2. Merges results: CF-A → CF-AAAA → Ali-A → Ali-AAAA, deduplicated
 3. Falls back to system DNS only when both DoH providers time out
 4. Queries ip-api for Geo/ASN info of each IP
 5. Interactive terminals allow manual selection; non-interactive defaults to #1
@@ -143,7 +147,11 @@ bash scripts/build.sh
 
 ## References
 
-- [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) - Go implementation using Cloudflare Workers
+This project is a Rust rewrite of [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) (Go), with the following improvements:
+
+- IPv6 DoH support (concurrent A + AAAA queries)
+- Per-thread upload rollback (fixes multi-thread upload fault accounting)
+- Single static binary with zero runtime dependencies
 
 ## License
 
