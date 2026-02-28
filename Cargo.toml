@@ -1,8 +1,8 @@
 [package]
 name = "speedtest"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
-description = "Speedtest.net 命令行工具平替，支持单线程、多线程、延迟采样，基于 Apple CDN"
+description = "Speedtest CLI alternative with multi-thread download/upload and latency sampling, powered by Apple CDN"
 license = "GPL-3.0-or-later"
 
 [[bin]]
