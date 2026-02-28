@@ -65,7 +65,8 @@ pub async fn run(
     renderer.header("Idle Latency");
     renderer.info(&format!("Samples: {}", cfg.latency_count));
 
-    let idle_stats = latency::measure_idle(&client, &cfg.latency_url, cfg.latency_count).await;
+    let idle_stats =
+        latency::measure_idle(&client, &cfg.latency_url, cfg.latency_count, cancel).await;
     renderer.result(&format!(
         "{:.2} ms median  (min {:.2} / avg {:.2} / max {:.2})  jitter {:.2} ms",
         idle_stats.median, idle_stats.min, idle_stats.avg, idle_stats.max, idle_stats.jitter
@@ -86,33 +87,32 @@ pub async fn run(
     struct Round<'a> {
         dir: Direction,
         threads: usize,
-        label: &'a str,
+        label: String,
         url: &'a str,
     }
+
+    let dl_label = if cfg.single {
+        "Download".to_string()
+    } else {
+        format!("Download ({} threads)", cfg.threads)
+    };
+    let ul_label = if cfg.single {
+        "Upload".to_string()
+    } else {
+        format!("Upload ({} threads)", cfg.threads)
+    };
 
     let rounds = vec![
         Round {
             dir: Direction::Download,
-            threads: 1,
-            label: "Download (single thread)",
-            url: &cfg.dl_url,
-        },
-        Round {
-            dir: Direction::Download,
             threads: cfg.threads,
-            label: "Download (multi-thread)",
+            label: dl_label,
             url: &cfg.dl_url,
         },
         Round {
             dir: Direction::Upload,
-            threads: 1,
-            label: "Upload (single thread)",
-            url: &cfg.ul_url,
-        },
-        Round {
-            dir: Direction::Upload,
             threads: cfg.threads,
-            label: "Upload (multi-thread)",
+            label: ul_label,
             url: &cfg.ul_url,
         },
     ];
@@ -122,7 +122,7 @@ pub async fn run(
             break;
         }
 
-        renderer.header(round.label);
+        renderer.header(&round.label);
         renderer.info(&format!("Threads: {}", round.threads));
         renderer.info(&format!("Limit: {} / {}s per thread", cfg.max, cfg.timeout));
 
@@ -140,22 +140,12 @@ pub async fn run(
         let loaded_stats = loaded_probe.stop().await;
         total_data += res.total_bytes;
 
-        if round.threads <= 1 {
-            renderer.result(&format!(
-                "{:.0} Mbps  ({} in {:.1}s)",
-                res.mbps,
-                config::human_bytes(res.total_bytes),
-                res.duration.as_secs_f64()
-            ));
-        } else {
-            renderer.result(&format!(
-                "{:.0} Mbps  ({} in {:.1}s, {} threads)",
-                res.mbps,
-                config::human_bytes(res.total_bytes),
-                res.duration.as_secs_f64(),
-                round.threads
-            ));
-        }
+        renderer.result(&format!(
+            "{:.0} Mbps  ({} in {:.1}s)",
+            res.mbps,
+            config::human_bytes(res.total_bytes),
+            res.duration.as_secs_f64()
+        ));
 
         if res.had_fault {
             renderer.warn("Network issue detected during this round; result may be affected.");

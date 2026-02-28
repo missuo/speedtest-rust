@@ -6,6 +6,7 @@ mod runner;
 mod transfer;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[tokio::main]
 async fn main() {
@@ -23,9 +24,14 @@ async fn main() {
     // Cancellation channel
     let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
 
-    // Handle Ctrl+C
+    // Handle Ctrl+C: first press sets cancel flag, second press force-exits
+    static FIRST_CTRL_C: AtomicBool = AtomicBool::new(false);
     let cancel_tx_clone = cancel_tx.clone();
     ctrlc::set_handler(move || {
+        if FIRST_CTRL_C.swap(true, Ordering::SeqCst) {
+            // Second Ctrl+C: force exit immediately
+            std::process::exit(130);
+        }
         let _ = cancel_tx_clone.send(true);
     })
     .expect("Error setting Ctrl-C handler");

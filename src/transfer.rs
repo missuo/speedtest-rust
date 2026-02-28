@@ -46,6 +46,7 @@ pub async fn run(
 
     let total_bytes = Arc::new(AtomicI64::new(0));
     let fault_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     let start = Instant::now();
 
@@ -78,6 +79,14 @@ pub async fn run(
         }
     });
 
+    // Monitor cancel signal and propagate to AtomicBool for upload streams
+    let cancelled_clone = cancelled.clone();
+    let mut cancel_watch = cancel.clone();
+    let cancel_monitor = tokio::spawn(async move {
+        let _ = cancel_watch.changed().await;
+        cancelled_clone.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+
     // Spawn transfer threads
     let mut handles = Vec::with_capacity(threads);
     for _ in 0..threads {
@@ -86,12 +95,13 @@ pub async fn run(
         let total = total_bytes.clone();
         let faults = fault_count.clone();
         let cancel = cancel.clone();
+        let cancelled = cancelled.clone();
 
         handles.push(tokio::spawn(async move {
             let fault = if dir == Direction::Download {
                 do_download(&client, &url, max_bytes, timeout, &total, &cancel).await
             } else {
-                do_upload(&client, &url, max_bytes, timeout, &total, &cancel).await
+                do_upload(&client, &url, max_bytes, timeout, &total, &cancelled).await
             };
             if fault {
                 faults.fetch_add(1, Ordering::Relaxed);
@@ -104,6 +114,7 @@ pub async fn run(
     }
 
     progress_handle.abort();
+    cancel_monitor.abort();
 
     let dur = start.elapsed();
     let total = total_bytes.load(Ordering::Relaxed);
@@ -179,10 +190,11 @@ async fn do_upload(
     max_bytes: i64,
     timeout: Duration,
     shared: &Arc<AtomicI64>,
-    _cancel: &tokio::sync::watch::Receiver<bool>,
+    cancelled: &Arc<std::sync::atomic::AtomicBool>,
 ) -> bool {
     // Create a stream of zero bytes
     let shared_clone = shared.clone();
+    let cancelled_clone = cancelled.clone();
     let max = max_bytes as usize;
 
     let zero_body = reqwest::Body::wrap_stream(async_stream::stream! {
@@ -190,6 +202,9 @@ async fn do_upload(
         let chunk = vec![0u8; chunk_size];
         let mut sent = 0usize;
         while sent < max {
+            if cancelled_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                break;
+            }
             let n = std::cmp::min(chunk_size, max - sent);
             sent += n;
             shared_clone.fetch_add(n as i64, Ordering::Relaxed);

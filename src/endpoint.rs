@@ -115,7 +115,7 @@ pub async fn choose(
 
     let mut choice = 0usize;
     if endpoints.len() > 1 && is_tty {
-        choice = prompt_choice(endpoints.len(), renderer, cancel);
+        choice = prompt_choice(endpoints.len(), renderer, cancel).await;
     }
 
     let selected = endpoints[choice].clone();
@@ -352,7 +352,7 @@ async fn do_fetch_info(target: &str) -> Result<IpInfo, String> {
     Ok(info)
 }
 
-fn prompt_choice(
+async fn prompt_choice(
     count: usize,
     renderer: &Renderer,
     cancel: &tokio::sync::watch::Receiver<bool>,
@@ -364,14 +364,29 @@ fn prompt_choice(
     eprint!("{}", prompt);
     let _ = io::stderr().flush();
 
-    let stdin = io::stdin();
-    let mut line = String::new();
-    if stdin.lock().read_line(&mut line).is_err() || line.is_empty() {
-        if *cancel.borrow() {
-            renderer.warn("Interrupted.");
+    // Read stdin in a blocking task so Ctrl+C can race against it
+    let read_task = tokio::task::spawn_blocking(|| {
+        let stdin = io::stdin();
+        let mut line = String::new();
+        if stdin.lock().read_line(&mut line).is_err() {
+            return None;
         }
-        return 0;
-    }
+        Some(line)
+    });
+
+    let mut cancel_rx = cancel.clone();
+    let line = tokio::select! {
+        result = read_task => {
+            match result {
+                Ok(Some(l)) => l,
+                _ => return 0,
+            }
+        }
+        _ = cancel_rx.changed() => {
+            renderer.warn("Interrupted.");
+            return 0;
+        }
+    };
 
     let trimmed = line.trim();
     if trimmed.is_empty() {

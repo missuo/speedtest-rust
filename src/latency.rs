@@ -14,9 +14,17 @@ pub struct Stats {
     pub n: usize,
 }
 
-pub async fn measure_idle(client: &Client, url: &str, n: usize) -> Stats {
+pub async fn measure_idle(
+    client: &Client,
+    url: &str,
+    n: usize,
+    cancel: &tokio::sync::watch::Receiver<bool>,
+) -> Stats {
     let mut samples = Vec::with_capacity(n);
     for _ in 0..n {
+        if *cancel.borrow() {
+            break;
+        }
         let d = probe(client, url).await;
         if d >= 0.0 {
             samples.push(d);

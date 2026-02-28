@@ -17,18 +17,6 @@ pub const USER_AGENT: &str = "networkQuality/194.80.3 CFNetwork/3860.400.51 Darw
     about = "Speedtest CLI alternative based on Apple CDN"
 )]
 pub struct CliArgs {
-    /// Download test URL
-    #[arg(long = "dl-url")]
-    pub dl_url: Option<String>,
-
-    /// Upload test URL
-    #[arg(long = "ul-url")]
-    pub ul_url: Option<String>,
-
-    /// Latency test URL
-    #[arg(long = "latency-url")]
-    pub latency_url: Option<String>,
-
     /// Per-thread transfer cap, e.g. 2G/500M/1GiB
     #[arg(long = "max")]
     pub max: Option<String>,
@@ -37,9 +25,13 @@ pub struct CliArgs {
     #[arg(long = "timeout")]
     pub timeout: Option<u64>,
 
-    /// Concurrent threads, 1-64
+    /// Concurrent threads, 1-64 (default: 4)
     #[arg(long = "threads")]
     pub threads: Option<usize>,
+
+    /// Use single-thread mode instead of multi-thread
+    #[arg(long = "single")]
+    pub single: bool,
 
     /// Latency sample count, 1-100
     #[arg(long = "latency-count")]
@@ -59,6 +51,7 @@ pub struct Config {
     pub max_bytes: i64,
     pub timeout: u64,
     pub threads: usize,
+    pub single: bool,
     pub latency_count: usize,
 }
 
@@ -92,25 +85,24 @@ fn env_usize(key: &str, fallback: usize) -> usize {
 pub fn load() -> Result<Config, String> {
     let args = CliArgs::parse();
 
-    let dl_url = args
-        .dl_url
-        .unwrap_or_else(|| env_or("DL_URL", DEFAULT_DL_URL));
-    let ul_url = args
-        .ul_url
-        .unwrap_or_else(|| env_or("UL_URL", DEFAULT_UL_URL));
-    let latency_url = args
-        .latency_url
-        .unwrap_or_else(|| env_or("LATENCY_URL", DEFAULT_LATENCY_URL));
+    let dl_url = DEFAULT_DL_URL.to_string();
+    let ul_url = DEFAULT_UL_URL.to_string();
+    let latency_url = DEFAULT_LATENCY_URL.to_string();
     let max = args.max.unwrap_or_else(|| env_or("MAX", DEFAULT_MAX));
     let timeout = args
         .timeout
         .unwrap_or_else(|| env_int("TIMEOUT", DEFAULT_TIMEOUT));
-    let threads = args
+    let mut threads = args
         .threads
         .unwrap_or_else(|| env_usize("THREADS", DEFAULT_THREADS));
     let latency_count = args
         .latency_count
         .unwrap_or_else(|| env_usize("LATENCY_COUNT", DEFAULT_LATENCY_COUNT));
+
+    let single = args.single;
+    if single {
+        threads = 1;
+    }
 
     let max_bytes = parse_size(&max).map_err(|e| format!("invalid MAX {:?}: {}", max, e))?;
 
@@ -127,16 +119,6 @@ pub fn load() -> Result<Config, String> {
         return Err("LATENCY_COUNT must be 1-100".to_string());
     }
 
-    for (name, val) in [
-        ("DL_URL", &dl_url),
-        ("UL_URL", &ul_url),
-        ("LATENCY_URL", &latency_url),
-    ] {
-        if !val.starts_with("http://") && !val.starts_with("https://") {
-            return Err(format!("{} must start with http(s)://", name));
-        }
-    }
-
     Ok(Config {
         dl_url,
         ul_url,
@@ -145,6 +127,7 @@ pub fn load() -> Result<Config, String> {
         max_bytes,
         timeout,
         threads,
+        single,
         latency_count,
     })
 }
