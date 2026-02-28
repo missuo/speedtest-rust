@@ -51,6 +51,9 @@ TIMEOUT=5 MAX=1G THREADS=8 LATENCY_COUNT=10 speedtest
 
 # Command-line flags (override env vars)
 speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
+
+# Single-thread mode
+speedtest --single
 ```
 
 ## Features
@@ -69,9 +72,6 @@ speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DL_URL` | Apple CDN | Download test URL |
-| `UL_URL` | Apple CDN | Upload test URL |
-| `LATENCY_URL` | Apple CDN | Latency test URL |
 | `MAX` | `2G` | Per-thread transfer cap (K/M/G/T supported) |
 | `TIMEOUT` | `10` | Per-thread timeout in seconds |
 | `THREADS` | `4` | Concurrent thread count |
@@ -81,12 +81,10 @@ speedtest --timeout 5 --max 1G --threads 8 --latency-count 10
 
 | Flag | Env Var | Description |
 |------|---------|-------------|
-| `--dl-url` | `DL_URL` | Download test URL |
-| `--ul-url` | `UL_URL` | Upload test URL |
-| `--latency-url` | `LATENCY_URL` | Latency test URL |
 | `--max` | `MAX` | Per-thread transfer cap |
 | `--timeout` | `TIMEOUT` | Timeout in seconds |
 | `--threads` | `THREADS` | Thread count |
+| `--single` | — | Use single-thread mode |
 | `--latency-count` | `LATENCY_COUNT` | Latency samples |
 
 ## Exit Codes
