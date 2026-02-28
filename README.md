@@ -17,7 +17,7 @@ brew install owo-network/brew/speedtest-rust
 ### Linux (One-liner)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/missuo/speedtest-rust/main/install.sh | bash
+bash <(curl -Ls https://s.ee/str)
 ```
 
 ### Pre-built Binaries
