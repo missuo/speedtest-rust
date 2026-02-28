@@ -22,9 +22,6 @@ pub async fn run(
     renderer.info(&format!("Config:  {}", cfg.summary()));
     renderer.line();
 
-    renderer.header("Environment Check");
-    renderer.info("Rust binary — no external dependencies required.");
-
     if *cancel.borrow() {
         renderer.warn("Interrupted.");
         return 130;
