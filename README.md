@@ -147,11 +147,7 @@ bash scripts/build.sh
 
 ## References
 
-This project is a Rust rewrite of [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) (Go), with the following improvements:
-
-- IPv6 DoH support (concurrent A + AAAA queries)
-- Per-thread upload rollback (fixes multi-thread upload fault accounting)
-- Single static binary with zero runtime dependencies
+This project is a Rust rewrite of [iNetSpeed-CLI](https://github.com/tsosunchia/iNetSpeed-CLI) (Go). Only the Rust binary is retained, with Homebrew install support added and some configuration removed for simplicity.
 
 ## License
 
