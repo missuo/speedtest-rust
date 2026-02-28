@@ -1,9 +1,6 @@
 # speedtest-rust
 
-> Speedtest.net CLI alternative with single/multi-thread download/upload and latency sampling
-> Powered by Apple CDN with domestic China network coverage
-
-Single binary, zero external dependencies. Unlike traditional Speedtest tools, leverages Apple CDN's domestic China nodes for more stable and accurate measurements.
+A lightweight, single-binary speed test CLI built in Rust. Tests download/upload throughput and latency using Apple CDN, which has wide domestic coverage in China — no account or API key required.
 
 ## Quick Start
 
