@@ -1,6 +1,6 @@
 [package]
 name = "speedtest"
-version = "0.1.0"
+version = "1.0.1"
 edition = "2024"
 description = "Speedtest.net 命令行工具平替，支持单线程、多线程、延迟采样，基于 Apple CDN"
 license = "GPL-3.0-or-later"
