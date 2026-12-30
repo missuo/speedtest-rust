@@ -20,6 +20,9 @@ pub async fn measure_idle(
     n: usize,
     cancel: &tokio::sync::watch::Receiver<bool>,
 ) -> Stats {
+    // Discarded: opens the connection so samples exclude TCP/TLS setup
+    let _ = probe(client, url).await;
+
     let mut samples = Vec::with_capacity(n);
     for _ in 0..n {
         if *cancel.borrow() {
@@ -46,6 +49,8 @@ impl LoadedProbe {
 
         let samples_clone = samples.clone();
         let handle = tokio::spawn(async move {
+            // Discarded: may include TCP/TLS setup
+            let _ = probe(&client, &url).await;
             loop {
                 if *cancel_rx.borrow() {
                     return;
@@ -117,12 +122,9 @@ pub fn compute(samples: &[f64]) -> Stats {
         (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0
     };
 
+    // Mean difference between consecutive samples, in arrival order
     let jitter = if n > 1 {
-        let mut j = 0.0;
-        for i in 1..n {
-            j += (sorted[i] - sorted[i - 1]).abs();
-        }
-        j / (n - 1) as f64
+        samples.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (n - 1) as f64
     } else {
         0.0
     };
@@ -134,5 +136,24 @@ pub fn compute(samples: &[f64]) -> Stats {
         max: (max * 100.0).round() / 100.0,
         jitter: (jitter * 100.0).round() / 100.0,
         n,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jitter_uses_arrival_order() {
+        let s = compute(&[10.0, 20.0, 10.0, 20.0]);
+        assert_eq!(s.jitter, 10.0);
+        assert_eq!(s.median, 15.0);
+        assert_eq!((s.min, s.max), (10.0, 20.0));
+    }
+
+    #[test]
+    fn jitter_needs_two_samples() {
+        assert_eq!(compute(&[]).jitter, 0.0);
+        assert_eq!(compute(&[5.0]).jitter, 0.0);
     }
 }

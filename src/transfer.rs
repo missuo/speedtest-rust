@@ -172,8 +172,9 @@ async fn do_download(
                         }
                     }
                     Ok(None) => break,
-                    Err(_) => {
-                        fault = true;
+                    Err(e) => {
+                        // Hitting the time limit is the normal way a round ends
+                        fault = !e.is_timeout() || total == 0;
                         break;
                     }
                 }
@@ -217,7 +218,7 @@ async fn do_upload(
 
     let resp = client
         .put(url)
-        .timeout(timeout + Duration::from_secs(2))
+        .timeout(timeout)
         .header("User-Agent", USER_AGENT)
         .header("Accept", "*/*")
         .header("Accept-Language", "zh-CN,zh-Hans;q=0.9")
@@ -238,6 +239,74 @@ async fn do_upload(
             }
             false
         }
-        Err(_) => true,
+        // Hitting the time limit is the normal way a round ends
+        Err(e) => !e.is_timeout() || local_sent.load(Ordering::Relaxed) == 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    const LIMIT: Duration = Duration::from_millis(400);
+
+    fn client() -> Client {
+        crate::http::init_tls();
+        crate::http::builder().no_proxy().build().unwrap()
+    }
+
+    /// Serve one connection: send `reply`, then keep reading until the client
+    /// leaves, or close at once.
+    async fn serve(reply: &'static [u8], close: bool) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 64 * 1024];
+            let _ = sock.read(&mut buf).await;
+            let _ = sock.write_all(reply).await;
+            while !close && matches!(sock.read(&mut buf).await, Ok(n) if n > 0) {}
+        });
+        url
+    }
+
+    async fn download(reply: &'static [u8], close: bool) -> (bool, i64) {
+        let url = serve(reply, close).await;
+        let total = Arc::new(AtomicI64::new(0));
+        let (_tx, rx) = tokio::sync::watch::channel(false);
+        let fault = do_download(&client(), &url, 1 << 30, LIMIT, &total, &rx).await;
+        (fault, total.load(Ordering::Relaxed))
+    }
+
+    const PARTIAL: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nhello";
+
+    #[tokio::test]
+    async fn download_time_limit_is_not_a_fault() {
+        assert_eq!(download(PARTIAL, false).await, (false, 5));
+    }
+
+    #[tokio::test]
+    async fn download_dropped_connection_is_a_fault() {
+        assert!(download(PARTIAL, true).await.0);
+    }
+
+    #[tokio::test]
+    async fn download_without_response_is_a_fault() {
+        assert_eq!(download(b"", false).await, (true, 0));
+    }
+
+    #[tokio::test]
+    async fn upload_stops_at_time_limit_without_fault() {
+        let url = serve(b"", false).await;
+        let total = Arc::new(AtomicI64::new(0));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let start = Instant::now();
+        let fault = do_upload(&client(), &url, 1 << 40, LIMIT, &total, &cancelled).await;
+        assert!(!fault);
+        assert!(total.load(Ordering::Relaxed) > 0);
+        assert!(start.elapsed() < LIMIT + Duration::from_secs(1));
     }
 }
