@@ -1,6 +1,6 @@
+use crate::http;
 use crate::render::Renderer;
 use regex::Regex;
-use reqwest::Client;
 use serde::Deserialize;
 use std::io::{self, BufRead, Write};
 use std::net::IpAddr;
@@ -158,10 +158,10 @@ pub fn host_from_url(raw_url: &str) -> String {
 }
 
 async fn query_cf_doh(_host: &str, url: &str) -> DohResult {
-    let client = Client::builder()
+    let client = http::builder()
         .timeout(DOH_TIMEOUT)
         .build()
-        .unwrap_or_default();
+        .expect("failed to build HTTP client");
     let resp = client
         .get(url)
         .header("Accept", "application/dns-json")
@@ -190,10 +190,10 @@ async fn query_cf_doh(_host: &str, url: &str) -> DohResult {
 }
 
 async fn query_ali_doh(_host: &str, url: &str) -> DohResult {
-    let client = Client::builder()
+    let client = http::builder()
         .timeout(DOH_TIMEOUT)
         .build()
-        .unwrap_or_default();
+        .expect("failed to build HTTP client");
     let resp = client.get(url).send().await;
     match resp {
         Ok(r) => {
@@ -325,7 +325,7 @@ async fn do_fetch_ip_desc(ip: &str) -> Result<String, String> {
         "http://ip-api.com/json/{}?fields=status,city,regionName,country,as,org",
         ip
     );
-    let client = Client::builder()
+    let client = http::builder()
         .timeout(Duration::from_secs(4))
         .build()
         .map_err(|e| e.to_string())?;
@@ -383,7 +383,7 @@ async fn do_fetch_info(target: &str) -> Result<IpInfo, String> {
             target
         )
     };
-    let client = Client::builder()
+    let client = http::builder()
         .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| e.to_string())?;

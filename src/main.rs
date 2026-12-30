@@ -1,5 +1,6 @@
 mod config;
 mod endpoint;
+mod http;
 mod latency;
 mod render;
 mod runner;
@@ -17,6 +18,8 @@ async fn main() {
             std::process::exit(1);
         }
     };
+
+    http::init_tls();
 
     let is_tty = render::is_tty();
     let renderer = Arc::new(render::Renderer::new(is_tty));

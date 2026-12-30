@@ -1,9 +1,9 @@
 use crate::config::{self, Config};
 use crate::endpoint::{self, Endpoint, IpInfo};
+use crate::http;
 use crate::latency;
 use crate::render::Renderer;
 use crate::transfer::{self, Direction};
-use reqwest::Client;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,9 +35,7 @@ pub async fn run(
         return 130;
     }
 
-    let mut client_builder = Client::builder()
-        .timeout(Duration::from_secs(cfg.timeout + 5))
-        .use_rustls_tls();
+    let mut client_builder = http::builder().timeout(Duration::from_secs(cfg.timeout + 5));
 
     if !ep.ip.is_empty()
         && !cdn_host.is_empty()
@@ -47,7 +45,7 @@ pub async fn run(
         client_builder = client_builder.resolve(&cdn_host, socket_addr);
     }
 
-    let client = client_builder.build().unwrap_or_else(|_| Client::new());
+    let client = client_builder.build().expect("failed to build HTTP client");
 
     if *cancel.borrow() {
         renderer.warn("Interrupted.");

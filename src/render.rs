@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::sync::Mutex;
 
 const C_RESET: &str = "\x1b[0m";
@@ -12,7 +12,7 @@ const C_CYAN: &str = "\x1b[36m";
 const C_RED: &str = "\x1b[31m";
 
 pub fn is_tty() -> bool {
-    atty::is(atty::Stream::Stderr)
+    io::stderr().is_terminal()
 }
 
 pub struct Renderer {
