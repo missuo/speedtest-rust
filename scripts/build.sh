@@ -10,6 +10,8 @@ VERSION="${VERSION:-$(git describe --tags --always 2>/dev/null || echo "dev")}"
 PLATFORMS=(
   "x86_64-unknown-linux-gnu:linux-amd64"
   "aarch64-unknown-linux-gnu:linux-arm64"
+  "x86_64-unknown-linux-musl:linux-amd64-musl"
+  "aarch64-unknown-linux-musl:linux-arm64-musl"
   "x86_64-apple-darwin:darwin-amd64"
   "aarch64-apple-darwin:darwin-arm64"
   "x86_64-pc-windows-gnu:windows-amd64"
@@ -31,6 +33,12 @@ for platform in "${PLATFORMS[@]}"; do
 
   echo "  → ${TARGET} (${SUFFIX})"
 
+  # musl targets need a musl C toolchain (for ring); zig provides one
+  build_cmd=build
+  if [[ "${TARGET}" == *-musl ]]; then
+    build_cmd=zigbuild
+  fi
+
   # Set linker for cross-compilation targets
   case "${TARGET}" in
     aarch64-unknown-linux-gnu)
@@ -41,7 +49,7 @@ for platform in "${PLATFORMS[@]}"; do
       ;;
   esac
 
-  cargo build --release --target "${TARGET}" 2>/dev/null || {
+  cargo "${build_cmd}" --release --target "${TARGET}" 2>/dev/null || {
     echo "    ⚠ Skipped ${TARGET} (not available)"
     continue
   }

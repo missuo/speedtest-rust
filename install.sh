@@ -59,6 +59,11 @@ do_install() {
 
     TARGET="${OS}-${ARCH}"
 
+    # Alpine, OpenWrt and other musl systems need the static build
+    if [ "$OS" = "linux" ] && ls /lib/ld-musl-* >/dev/null 2>&1; then
+        TARGET="${TARGET}-musl"
+    fi
+
     echo "Detected platform: $TARGET"
 
     # Check if already installed
@@ -85,7 +90,7 @@ do_install() {
     TEMP_DIR=$(mktemp -d)
     trap "rm -rf $TEMP_DIR" EXIT
 
-    curl -L -o "${TEMP_DIR}/${BINARY_NAME}" "$DOWNLOAD_URL"
+    curl -fL -o "${TEMP_DIR}/${BINARY_NAME}" "$DOWNLOAD_URL"
     chmod +x "${TEMP_DIR}/${BINARY_NAME}"
 
     # Install

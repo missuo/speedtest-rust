@@ -19,6 +19,12 @@ jobs:
             os: ubuntu-latest
             artifact: speedtest-linux-arm64
             cross: true
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            artifact: speedtest-linux-amd64-musl
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            artifact: speedtest-linux-arm64-musl
           - target: x86_64-apple-darwin
             os: macos-latest
             artifact: speedtest-darwin-amd64
@@ -32,7 +38,7 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -47,6 +53,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Install musl tools
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
 
       - name: Install cross-compilation tools (Windows)
         if: matrix.target == 'x86_64-pc-windows-gnu'
@@ -64,6 +76,16 @@ jobs:
           fi
           cargo build --release --target ${{ matrix.target }}
 
+      - name: Verify static musl binary
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          bin=target/${{ matrix.target }}/release/speedtest-rust
+          "$bin" --version
+          if readelf -l "$bin" | grep -q INTERP; then
+            echo "::error::musl binary is not statically linked"
+            exit 1
+          fi
+
       - name: Prepare artifact
         run: |
           mkdir -p dist
@@ -74,7 +96,7 @@ jobs:
           fi
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
@@ -84,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -96,7 +118,7 @@ jobs:
           cat checksums-sha256.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: false
           generate_release_notes: true
